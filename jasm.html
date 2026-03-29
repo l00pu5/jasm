@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JASM: Enterprise CISC Interpreter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains+Mono', monospace;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #171717;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #3f3f3f;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+
+<body class="bg-neutral-900 text-neutral-100 min-h-screen p-4 md:p-8">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
+      <div>
+        <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
+          JASM: Enterprise CISC CPU
+        </h1>
+        <p class="text-neutral-400 mt-1 text-sm md:text-base">Data/Text-Segmente, Symbol Tables & Variablen-Deklaration
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-run"
+          class="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium transition-all">
+          <i data-lucide="play" class="w-4 h-4"></i> Run
+        </button>
+        <button id="btn-step"
+          class="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium transition-all">
+          <i data-lucide="step-forward" class="w-4 h-4"></i> Step
+        </button>
+        <button id="btn-reset"
+          class="flex items-center gap-2 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg font-medium border border-neutral-700 transition-all">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset/Compile
+        </button>
+      </div>
+    </header>
+
+    <!-- Error Message Box -->
+    <div id="error-box"
+      class="hidden bg-red-500/10 border border-red-500/50 text-red-500 p-4 rounded-xl flex items-start gap-3">
+      <i data-lucide="shield-alert" class="w-6 h-6 shrink-0"></i>
+      <div>
+        <div class="font-bold text-lg mb-1 uppercase tracking-wider">Kernel Panic / Compile Error</div>
+        <span id="error-message" class="font-mono text-sm break-all"></span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Code Editor Column -->
+      <div class="lg:col-span-5 space-y-4 flex flex-col">
+        <div class="flex items-center gap-2 text-blue-400 font-semibold mb-2">
+          <i data-lucide="code" class="w-5 h-5"></i> <span>Segmented AST-JSON (.data & .text)</span>
+        </div>
+        <textarea id="json-editor" spellcheck="false"
+          class="w-full flex-1 min-h-[600px] bg-neutral-950 border border-neutral-800 rounded-xl p-4 font-mono text-[11px] leading-tight focus:ring-2 focus:ring-blue-500 focus:outline-none resize-none transition-shadow text-blue-100"></textarea>
+      </div>
+
+      <!-- CPU State Column -->
+      <div class="lg:col-span-7 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+          <!-- CISC (x86-like) Registers -->
+          <div
+            class="bg-neutral-800/50 border border-neutral-700 p-5 rounded-2xl shadow-xl md:col-span-2 lg:col-span-1">
+            <div class="flex items-center justify-between border-b border-neutral-700 pb-2 mb-4">
+              <div class="flex items-center gap-2 text-emerald-400 font-semibold">
+                <i data-lucide="cpu" class="w-5 h-5"></i> <span>IA-32 Register Bank</span>
+              </div>
+              <span class="text-xs text-neutral-500">Voller 8/16/32-Bit Zugriff</span>
+            </div>
+
+            <!-- 4x4 Grid für CISC Register -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[10px] md:text-xs">
+              <!-- GPRs -->
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center group relative">
+                <span class="text-neutral-500 font-mono mb-1">EAX</span><span id="reg-EAX"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center group relative">
+                <span class="text-neutral-500 font-mono mb-1">EBX</span><span id="reg-EBX"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center group relative">
+                <span class="text-neutral-500 font-mono mb-1">ECX</span><span id="reg-ECX"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center group relative">
+                <span class="text-neutral-500 font-mono mb-1">EDX</span><span id="reg-EDX"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+
+              <!-- Index & Pointers -->
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center group relative">
+                <span class="text-neutral-500 font-mono mb-1">ESI</span><span id="reg-ESI"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center group relative">
+                <span class="text-neutral-500 font-mono mb-1">EDI</span><span id="reg-EDI"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center border-b-2 border-b-purple-500 group relative">
+                <span class="text-neutral-500 font-mono mb-1">EBP</span><span id="reg-EBP"
+                  class="font-bold font-mono text-purple-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center border-b-2 border-b-purple-500 group relative">
+                <span class="text-neutral-500 font-mono mb-1">ESP</span><span id="reg-ESP"
+                  class="font-bold font-mono text-purple-400">00000000</span></div>
+
+              <!-- Segments & System -->
+              <div class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center opacity-50">
+                <span class="text-neutral-500 font-mono mb-1">CS</span><span id="reg-CS"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center opacity-50">
+                <span class="text-neutral-500 font-mono mb-1">DS</span><span id="reg-DS"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center opacity-50">
+                <span class="text-neutral-500 font-mono mb-1">ES</span><span id="reg-ES"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center opacity-50">
+                <span class="text-neutral-500 font-mono mb-1">SS</span><span id="reg-SS"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center opacity-50">
+                <span class="text-neutral-500 font-mono mb-1">FS</span><span id="reg-FS"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center opacity-50">
+                <span class="text-neutral-500 font-mono mb-1">GS</span><span id="reg-GS"
+                  class="font-bold font-mono text-emerald-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center border-b-2 border-b-orange-500">
+                <span class="text-neutral-500 font-mono mb-1">EFLAGS</span><span id="reg-EFLAGS"
+                  class="font-bold font-mono text-orange-400">00000000</span></div>
+              <div
+                class="bg-neutral-900 p-2 rounded border border-neutral-700 flex flex-col items-center border-b-2 border-b-blue-500">
+                <span class="text-neutral-500 font-mono mb-1">EIP</span><span id="reg-EIP"
+                  class="font-bold font-mono text-blue-400">00000000</span></div>
+            </div>
+
+            <!-- EFLAGS -->
+            <div class="mt-4 bg-neutral-900 p-3 rounded-lg border border-neutral-700 flex justify-between items-center">
+              <span class="text-neutral-500 font-mono text-xs uppercase tracking-widest">EFLAGS (Status)</span>
+              <div class="flex gap-1 font-bold font-mono text-xs">
+                <div id="flag-SF" class="px-2 py-1 rounded border border-neutral-700 text-neutral-600"
+                  title="Sign Flag">SF</div>
+                <div id="flag-ZF" class="px-2 py-1 rounded border border-neutral-700 text-neutral-600"
+                  title="Zero Flag">ZF</div>
+                <div id="flag-CF" class="px-2 py-1 rounded border border-neutral-700 text-neutral-600"
+                  title="Carry Flag">CF</div>
+                <div id="flag-OF" class="px-2 py-1 rounded border border-neutral-700 text-neutral-600"
+                  title="Overflow Flag">OF</div>
+                <div id="flag-DF" class="px-2 py-1 rounded border border-neutral-700 text-neutral-600"
+                  title="Direction Flag">DF</div>
+                <div id="status-halted"
+                  class="px-2 py-1 rounded border border-red-900/50 bg-red-900/20 text-red-500 opacity-50 ml-2">HLT
+                </div>
+              </div>
+            </div>
+
+            <!-- Symbol Table -->
+            <div class="mt-4 bg-neutral-900 p-3 rounded-lg border border-neutral-700">
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-neutral-500 font-mono text-xs uppercase tracking-widest">Symbol Table (.data)</span>
+                <i data-lucide="book-open" class="w-4 h-4 text-neutral-500"></i>
+              </div>
+              <div id="symbol-table-list"
+                class="flex flex-col gap-1 text-[10px] font-mono max-h-[100px] overflow-y-auto">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Stack View -->
+          <div
+            class="bg-neutral-800/50 border border-neutral-700 p-5 rounded-2xl shadow-xl flex flex-col md:col-span-2 lg:col-span-1">
+            <div class="flex items-center justify-between border-b border-neutral-700 pb-2 mb-4">
+              <div class="flex items-center gap-2 text-pink-400 font-semibold">
+                <i data-lucide="layers" class="w-5 h-5"></i> <span>Stack (ESP)</span>
+              </div>
+              <div class="text-xs font-mono text-neutral-500">Full Descending</div>
+            </div>
+            <div id="stack-list" class="flex flex-col gap-1 flex-1 overflow-y-auto max-h-[350px] font-mono text-sm">
+              <!-- Generated by JS -->
+            </div>
+          </div>
+
+          <!-- VGA Screen View -->
+          <div class="bg-neutral-800/50 border border-neutral-700 p-5 rounded-2xl shadow-xl md:col-span-2">
+            <div class="flex items-center justify-between border-b border-neutral-700 pb-2 mb-4">
+              <div class="flex items-center gap-2 text-blue-400 font-semibold">
+                <i data-lucide="monitor" class="w-5 h-5"></i> <span>VGA Memory-Mapped Display (320x200, 8-bit)</span>
+              </div>
+              <div class="text-xs font-mono text-neutral-500">VRAM: 0x0A0000 - 0x0AF9FF</div>
+            </div>
+            <div class="flex justify-center bg-black p-2 rounded-lg border border-neutral-700">
+              <canvas id="vga-display" width="320" height="200" class="rounded w-full max-w-[320px] aspect-[16/10]"
+                style="image-rendering: pixelated;"></canvas>
+            </div>
+          </div>
+
+          <!-- RAM View (16MB Window) -->
+          <div class="bg-neutral-800/50 border border-neutral-700 p-5 rounded-2xl shadow-xl md:col-span-2">
+            <div class="flex items-center justify-between border-b border-neutral-700 pb-2 mb-4">
+              <div class="flex items-center gap-2 text-purple-400 font-semibold">
+                <i data-lucide="database" class="w-5 h-5"></i> <span>RAM Explorer (16 MB)</span>
+              </div>
+              <div class="flex items-center gap-2 font-mono text-sm">
+                <label class="text-neutral-400">Gehe zu (Hex):</label>
+                <input type="text" id="mem-offset-input" value="001000"
+                  class="w-24 bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-purple-300 focus:outline-none focus:border-purple-500 uppercase">
+              </div>
+            </div>
+
+            <div class="flex flex-col">
+              <div
+                class="grid grid-cols-[80px_repeat(16,minmax(0,1fr))] gap-x-2 pb-2 mb-2 border-b border-neutral-800 items-center text-neutral-500 font-mono text-[10px] text-center">
+                <div class="text-right pr-2">OFFSET</div>
+                <div>00</div>
+                <div>01</div>
+                <div>02</div>
+                <div>03</div>
+                <div>04</div>
+                <div>05</div>
+                <div>06</div>
+                <div>07</div>
+                <div>08</div>
+                <div>09</div>
+                <div>0A</div>
+                <div>0B</div>
+                <div>0C</div>
+                <div>0D</div>
+                <div>0E</div>
+                <div>0F</div>
+              </div>
+              <div class="overflow-y-auto max-h-[280px] pr-1">
+                <div id="ram-grid"
+                  class="grid grid-cols-[80px_repeat(16,minmax(0,1fr))] gap-x-2 gap-y-1 font-mono text-xs">
+                  <!-- Generated by JS -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Next Instruction -->
+        <div class="bg-neutral-800/50 border border-neutral-700 p-5 rounded-2xl shadow-xl">
+          <h3 class="text-neutral-400 font-semibold mb-3 text-sm">Nächste CISC-Micro-Operation (EIP)</h3>
+          <div id="trace-container"
+            class="flex items-center gap-4 bg-blue-500/5 border border-blue-500/20 p-4 rounded-xl">
+            <div id="trace-eip" class="px-3 py-1 bg-blue-600 rounded text-xs font-bold uppercase">EIP: 0000</div>
+            <div class="flex-1 min-w-0">
+              <div id="trace-class" class="text-xs font-mono text-blue-400 uppercase tracking-widest mb-1 opacity-70">
+                DATA_TRANSFER</div>
+              <div id="trace-op" class="font-mono text-lg text-blue-300 font-bold uppercase truncate">MOVE</div>
+            </div>
+            <div id="trace-comment" class="text-neutral-400 text-sm flex-1 break-words">Initialisiere...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CISC CPU Architektur mit Segmenten & Variablen ---
+    const MEMORY_SIZE = 16 * 1024 * 1024; // 16 MB RAM
+    const INITIAL_ESP = 0x00FFFF00;
+    const VRAM_BASE = 0x0A0000;
+    const VRAM_SIZE = 320 * 200;
+
+    // Palette generieren (3-3-2 RGB)
+    const VGA_PALETTE = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const r = (i >> 5) * 36;
+      const g = ((i >> 2) & 7) * 36;
+      const b = (i & 3) * 85;
+      VGA_PALETTE[i] = (255 << 24) | (b << 16) | (g << 8) | r;
+    }
+
+    const INITIAL_STATE = {
+      registers: {
+        EAX: 0, EBX: 0, ECX: 0, EDX: 0,
+        ESI: 0, EDI: 0, EBP: 0, ESP: INITIAL_ESP,
+        CS: 0, DS: 0, ES: 0, SS: 0, FS: 0, GS: 0,
+        EFLAGS: 0, EIP: 0
+      },
+      flags: { SF: false, ZF: false, CF: false, OF: false, DF: false },
+      memory: new Uint8Array(MEMORY_SIZE),
+      symbolTable: {}, // NEU: Symbol Table für Variablen
+      halted: false,
+      error: null
+    };
+
+    const REG_MAP = {
+      'EAX': { base: 'EAX', bits: 32, offset: 0 }, 'AX': { base: 'EAX', bits: 16, offset: 0 }, 'AH': { base: 'EAX', bits: 8, offset: 8 }, 'AL': { base: 'EAX', bits: 8, offset: 0 },
+      'EBX': { base: 'EBX', bits: 32, offset: 0 }, 'BX': { base: 'EBX', bits: 16, offset: 0 }, 'BH': { base: 'EBX', bits: 8, offset: 8 }, 'BL': { base: 'EBX', bits: 8, offset: 0 },
+      'ECX': { base: 'ECX', bits: 32, offset: 0 }, 'CX': { base: 'ECX', bits: 16, offset: 0 }, 'CH': { base: 'ECX', bits: 8, offset: 8 }, 'CL': { base: 'ECX', bits: 8, offset: 0 },
+      'EDX': { base: 'EDX', bits: 32, offset: 0 }, 'DX': { base: 'EDX', bits: 16, offset: 0 }, 'DH': { base: 'EDX', bits: 8, offset: 8 }, 'DL': { base: 'EDX', bits: 8, offset: 0 },
+      'ESI': { base: 'ESI', bits: 32, offset: 0 }, 'SI': { base: 'ESI', bits: 16, offset: 0 },
+      'EDI': { base: 'EDI', bits: 32, offset: 0 }, 'DI': { base: 'EDI', bits: 16, offset: 0 },
+      'EBP': { base: 'EBP', bits: 32, offset: 0 }, 'BP': { base: 'EBP', bits: 16, offset: 0 },
+      'ESP': { base: 'ESP', bits: 32, offset: 0 }, 'SP': { base: 'ESP', bits: 16, offset: 0 },
+      'EIP': { base: 'EIP', bits: 32, offset: 0 }
+    };
+
+    let cpu = null;
+    let isRunning = false;
+    let runReq = null;
+    let memViewOffset = 0x001000; // Start bei Data Segment Pointer
+
+    // Neu: Komplettes strukturiertes Programm mit Segments (.data und .text)
+    const DEFAULT_PROGRAM = {
+      "data_segment": [
+        {
+          "identifier": "VRAM_BASE_PTR",
+          "type": "CONSTANT",
+          "value": 655360
+        },
+        {
+          "identifier": "SCREEN_SIZE",
+          "type": "CONSTANT",
+          "value": 64000
+        },
+        {
+          "identifier": "BG_COLOR",
+          "type": "MEMORY_VARIABLE",
+          "allocation_size": "BYTE",
+          "initial_value": 224
+        },
+        {
+          "identifier": "STRIPE_COLOR",
+          "type": "MEMORY_VARIABLE",
+          "allocation_size": "BYTE",
+          "initial_value": 28
+        }
+      ],
+      "text_segment": [
+        {
+          "class": "SYSTEM_CONTROL", "opcode": "CLEAR_DIRECTION_FLAG",
+          "meta": { "comment": "DF = 0 (Pointer wachsen nach oben)" }
+        },
+        {
+          "class": "DATA_TRANSFER", "opcode": "MOVE",
+          "operands": [
+            { "role": "DESTINATION", "type": "REGISTER", "value": "EDI" },
+            { "role": "SOURCE", "type": "SYMBOL_REFERENCE", "value": "VRAM_BASE_PTR" }
+          ],
+          "meta": { "comment": "EDI = Konstante VRAM_BASE_PTR (0x0A0000)" }
+        },
+        {
+          "class": "DATA_TRANSFER", "opcode": "MOVE",
+          "operands": [
+            { "role": "DESTINATION", "type": "REGISTER", "value": "ECX" },
+            { "role": "SOURCE", "type": "SYMBOL_REFERENCE", "value": "SCREEN_SIZE" }
+          ],
+          "meta": { "comment": "Loop Counter ECX auf Bildschirmgröße setzen" }
+        },
+        {
+          "class": "DATA_TRANSFER", "opcode": "MOVE",
+          "operands": [
+            { "role": "DESTINATION", "type": "REGISTER", "value": "EAX" },
+            { "role": "SOURCE", "type": "SYMBOL_REFERENCE", "value": "BG_COLOR", "access_size": "BYTE" }
+          ],
+          "meta": { "comment": "AL = Lese Variable BG_COLOR aus dem RAM" }
+        },
+        {
+          "class": "BLOCK_TRANSFER", "opcode": "STORE_STRING",
+          "prefix": "REPEAT_WHILE_NOT_ZERO",
+          "access_size": "BYTE",
+          "meta": { "comment": "REP STOSB: Fülle VRAM mit AL (BG_COLOR)" }
+        },
+        {
+          "class": "SYSTEM_CONTROL", "opcode": "HALT_EXECUTION",
+          "meta": { "comment": "Ausführung beendet." }
+        }
+      ]
+    };
+
+    // --- DOM Elements ---
+    const editor = document.getElementById('json-editor');
+    const regsUI = {};
+    const regNames = ['EAX', 'EBX', 'ECX', 'EDX', 'ESI', 'EDI', 'EBP', 'ESP', 'CS', 'DS', 'ES', 'SS', 'FS', 'GS', 'EFLAGS', 'EIP'];
+    regNames.forEach(r => { regsUI[r] = document.getElementById(`reg-${r}`); });
+
+    const flagsUI = {};
+    ['SF', 'ZF', 'CF', 'OF', 'DF'].forEach(f => { flagsUI[f] = document.getElementById(`flag-${f}`); });
+
+    const statusHalted = document.getElementById('status-halted');
+    const symbolTableList = document.getElementById('symbol-table-list');
+    const stackList = document.getElementById('stack-list');
+    const ramGrid = document.getElementById('ram-grid');
+    const memOffsetInput = document.getElementById('mem-offset-input');
+    const vgaCanvas = document.getElementById('vga-display');
+
+    const traceEIP = document.getElementById('trace-eip');
+    const traceClass = document.getElementById('trace-class');
+    const traceOP = document.getElementById('trace-op');
+    const traceComment = document.getElementById('trace-comment');
+    const errorBox = document.getElementById('error-box');
+    const errorMessage = document.getElementById('error-message');
+
+    const btnRun = document.getElementById('btn-run');
+    const btnStep = document.getElementById('btn-step');
+    const btnReset = document.getElementById('btn-reset');
+
+    // --- Hilfsfunktionen für Sub-Register & RAM ---
+    function hex(val, padding = 8) {
+      return (val >>> 0).toString(16).padStart(padding, '0').toUpperCase();
+    }
+
+    function deepCloneState(state) {
+      return {
+        registers: { ...state.registers },
+        flags: { ...state.flags },
+        memory: new Uint8Array(state.memory),
+        symbolTable: { ...state.symbolTable },
+        halted: state.halted,
+        error: state.error
+      };
+    }
+
+    function readMem(addr, sizeStr = 'DWORD') {
+      addr = addr >>> 0;
+      if (sizeStr === 'BYTE') {
+        if (addr >= MEMORY_SIZE) throw new Error(`RAM Lesefehler an ${hex(addr)}`);
+        return cpu.memory[addr];
+      } else if (sizeStr === 'WORD') {
+        if (addr + 1 >= MEMORY_SIZE) throw new Error(`RAM Lesefehler an ${hex(addr)}`);
+        return cpu.memory[addr] | (cpu.memory[addr + 1] << 8);
+      } else {
+        if (addr + 3 >= MEMORY_SIZE) throw new Error(`RAM Lesefehler an ${hex(addr)}`);
+        return (cpu.memory[addr]) | (cpu.memory[addr + 1] << 8) | (cpu.memory[addr + 2] << 16) | (cpu.memory[addr + 3] << 24);
+      }
+    }
+
+    function writeMem(addr, val, sizeStr = 'DWORD') {
+      addr = addr >>> 0;
+      if (sizeStr === 'BYTE') {
+        if (addr >= MEMORY_SIZE) throw new Error(`RAM Schreibfehler an ${hex(addr)}`);
+        cpu.memory[addr] = val & 0xFF;
+      } else if (sizeStr === 'WORD') {
+        if (addr + 1 >= MEMORY_SIZE) throw new Error(`RAM Schreibfehler an ${hex(addr)}`);
+        cpu.memory[addr] = val & 0xFF;
+        cpu.memory[addr + 1] = (val >>> 8) & 0xFF;
+      } else {
+        if (addr + 3 >= MEMORY_SIZE) throw new Error(`RAM Schreibfehler an ${hex(addr)}`);
+        cpu.memory[addr] = val & 0xFF;
+        cpu.memory[addr + 1] = (val >>> 8) & 0xFF;
+        cpu.memory[addr + 2] = (val >>> 16) & 0xFF;
+        cpu.memory[addr + 3] = (val >>> 24) & 0xFF;
+      }
+    }
+
+    function push32(val) {
+      cpu.registers.ESP = (cpu.registers.ESP - 4) >>> 0;
+      writeMem(cpu.registers.ESP, val, 'DWORD');
+    }
+
+    function pop32() {
+      const val = readMem(cpu.registers.ESP, 'DWORD');
+      cpu.registers.ESP = (cpu.registers.ESP + 4) >>> 0;
+      return val;
+    }
+
+    // --- Loader / Compiler Pass ---
+    function resetCPU() {
+      cpu = deepCloneState(INITIAL_STATE);
+      errorBox.classList.add('hidden');
+
+      try {
+        const program = JSON.parse(editor.value);
+        let currentDataPtr = 0x001000; // Auto-Allokation Startadresse
+
+        // 1. Data Segment verarbeiten
+        if (program.data_segment && Array.isArray(program.data_segment)) {
+          program.data_segment.forEach(decl => {
+            if (decl.type === 'CONSTANT') {
+              cpu.symbolTable[decl.identifier] = { type: 'CONSTANT', value: decl.value >>> 0 };
+            } else if (decl.type === 'MEMORY_VARIABLE') {
+              let addr = decl.fixed_address !== undefined ? decl.fixed_address : currentDataPtr;
+              let sizeStr = decl.allocation_size || 'DWORD';
+
+              cpu.symbolTable[decl.identifier] = { type: 'MEMORY_VARIABLE', address: addr, size: sizeStr };
+
+              // Initialwert in den RAM schreiben
+              if (decl.initial_value !== undefined) {
+                writeMem(addr, decl.initial_value, sizeStr);
+              }
+
+              // Pointer für nächstes Element weiterrücken, falls auto-alloziert
+              if (decl.fixed_address === undefined) {
+                currentDataPtr += (sizeStr === 'BYTE' ? 1 : (sizeStr === 'WORD' ? 2 : 4));
+              }
+            }
+          });
+        }
+      } catch (e) {
+        cpu.error = "Kompilierfehler: " + e.message;
+        cpu.halted = true;
+      }
+
+      updateUI();
+    }
+
+    // --- Operand Evaluation ---
+    function getReg(name) {
+      const info = REG_MAP[name.toUpperCase()];
+      if (!info) throw new Error(`Unbekanntes Register: ${name}`);
+      let val = cpu.registers[info.base];
+
+      if (info.bits === 32) return val >>> 0;
+      if (info.bits === 16) return (val & 0xFFFF) >>> 0;
+      if (info.bits === 8) return ((val >>> info.offset) & 0xFF) >>> 0;
+      return 0;
+    }
+
+    function setReg(name, value) {
+      const info = REG_MAP[name.toUpperCase()];
+      if (!info) throw new Error(`Unbekanntes Register: ${name}`);
+      let current = cpu.registers[info.base];
+
+      if (info.bits === 32) {
+        cpu.registers[info.base] = value >>> 0;
+      } else if (info.bits === 16) {
+        cpu.registers[info.base] = (current & 0xFFFF0000) | (value & 0xFFFF);
+      } else if (info.bits === 8) {
+        let mask = ~(0xFF << info.offset);
+        cpu.registers[info.base] = (current & mask) | ((value & 0xFF) << info.offset);
+      }
+      cpu.registers[info.base] >>>= 0;
+    }
+
+    function extractOperandObj(operandsArray, role) {
+      if (!Array.isArray(operandsArray)) return null;
+      return operandsArray.find(op => op.role === role);
+    }
+
+    function readOperand(opDef) {
+      if (!opDef) return 0;
+      if (opDef.type === 'REGISTER') return getReg(opDef.value);
+      if (opDef.type === 'IMMEDIATE') return opDef.value >>> 0;
+
+      // NEU: Symbol Resolution
+      if (opDef.type === 'SYMBOL_REFERENCE') {
+        const sym = cpu.symbolTable[opDef.value];
+        if (!sym) throw new Error(`Unbekanntes Symbol: ${opDef.value}`);
+        if (sym.type === 'CONSTANT') return sym.value;
+        if (sym.type === 'MEMORY_VARIABLE') {
+          return readMem(sym.address, opDef.access_size || sym.size);
+        }
+      }
+
+      const accessSize = opDef.access_size || 'DWORD';
+      if (opDef.type === 'COMPLEX_MEMORY_OPERAND') {
+        const addr = calculateComplexAddress(opDef.addressing_components);
+        return readMem(addr, accessSize);
+      }
+      if (opDef.type === 'AUTO_INCREMENT_MEMORY_OPERAND') {
+        const addr = getReg(opDef.base_register);
+        const val = readMem(addr, accessSize);
+        setReg(opDef.base_register, (addr + opDef.increment_amount) >>> 0);
+        return val;
+      }
+      if (opDef.type === 'ABSOLUTE_INDEX') return opDef.value >>> 0;
+      throw new Error(`Unbekannter Operandentyp: ${opDef.type}`);
+    }
+
+    function writeOperand(opDef, value) {
+      if (!opDef) throw new Error("Kein Operand zum Schreiben");
+      if (opDef.type === 'REGISTER') {
+        setReg(opDef.value, value);
+      } else if (opDef.type === 'SYMBOL_REFERENCE') {
+        const sym = cpu.symbolTable[opDef.value];
+        if (!sym) throw new Error(`Unbekanntes Symbol: ${opDef.value}`);
+        if (sym.type === 'CONSTANT') throw new Error(`Schreiben auf Konstante '${opDef.value}' nicht erlaubt.`);
+        writeMem(sym.address, value, opDef.access_size || sym.size);
+      } else {
+        const accessSize = opDef.access_size || 'DWORD';
+        if (opDef.type === 'COMPLEX_MEMORY_OPERAND') {
+          const addr = calculateComplexAddress(opDef.addressing_components);
+          writeMem(addr, value, accessSize);
+        } else if (opDef.type === 'AUTO_INCREMENT_MEMORY_OPERAND') {
+          const addr = getReg(opDef.base_register);
+          writeMem(addr, value, accessSize);
+          setReg(opDef.base_register, (addr + opDef.increment_amount) >>> 0);
+        } else {
+          throw new Error(`Operand vom Typ ${opDef.type} nicht beschreibbar.`);
+        }
+      }
+    }
+
+    function calculateComplexAddress(components) {
+      if (!components) return 0;
+      let addr = 0;
+      if (components.base_register) addr += getReg(components.base_register);
+      if (components.index_register) {
+        let idx = getReg(components.index_register);
+        let scale = 1;
+        if (components.scale_factor && components.scale_factor.type === 'SCALAR_MULTIPLIER') {
+          scale = components.scale_factor.value;
+        }
+        addr += (idx * scale);
+      }
+      if (components.displacement && components.displacement.type === 'CONSTANT_OFFSET') {
+        addr += components.displacement.value;
+      }
+      return addr >>> 0;
+    }
+
+    function updateFlags(res, a, b, operation) {
+      res = res >>> 0; a = a >>> 0; b = b >>> 0;
+      cpu.flags.SF = (res >>> 31) === 1;
+      cpu.flags.ZF = res === 0;
+
+      if (operation === 'ADD') {
+        cpu.flags.CF = (a + b) > 0xFFFFFFFF;
+        cpu.flags.OF = ((~(a ^ b)) & (a ^ res) & 0x80000000) !== 0;
+      } else if (operation === 'SUB') {
+        cpu.flags.CF = a >= b;
+        cpu.flags.OF = ((a ^ b) & (a ^ res) & 0x80000000) !== 0;
+      }
+    }
+
+    // --- Execution Step ---
+    function step() {
+      if (cpu.halted) return;
+      let program;
+      try {
+        program = JSON.parse(editor.value);
+      } catch (e) {
+        cpu.error = "Ungültiges JSON-Format im Editor.";
+        cpu.halted = true;
+        return;
+      }
+
+      const textSegment = program.text_segment || [];
+      if (cpu.registers.EIP >= textSegment.length) {
+        cpu.halted = true;
+        return;
+      }
+
+      const inst = textSegment[cpu.registers.EIP];
+      cpu.registers.EIP++;
+
+      try {
+        const instClass = (inst.class || '').toUpperCase();
+        const opcode = (inst.opcode || '').toUpperCase();
+        const prefix = (inst.prefix || '').toUpperCase();
+        const ops = inst.operands || [];
+        const updateCPSR = !!inst.update_flags;
+
+        switch (instClass) {
+          case 'DATA_TRANSFER': {
+            if (opcode === 'MOVE') {
+              const destOp = extractOperandObj(ops, 'DESTINATION');
+              const srcOp = extractOperandObj(ops, 'SOURCE');
+              writeOperand(destOp, readOperand(srcOp));
+            } else {
+              throw new Error(`Unbekannter DATA_TRANSFER: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'BLOCK_TRANSFER': {
+            if (opcode === 'STORE_STRING') {
+              const size = inst.access_size || 'BYTE';
+              const stepBytes = size === 'DWORD' ? 4 : (size === 'WORD' ? 2 : 1);
+              const sourceReg = size === 'DWORD' ? 'EAX' : (size === 'WORD' ? 'AX' : 'AL');
+
+              const executeStos = () => {
+                const val = getReg(sourceReg);
+                const addr = getReg('EDI');
+                writeMem(addr, val, size);
+                setReg('EDI', cpu.flags.DF ? addr - stepBytes : addr + stepBytes);
+              };
+
+              if (prefix === 'REPEAT_WHILE_NOT_ZERO') {
+                let count = 0;
+                while (getReg('ECX') !== 0 && count < 1000000) {
+                  executeStos();
+                  setReg('ECX', getReg('ECX') - 1);
+                  count++;
+                }
+              } else {
+                executeStos();
+              }
+            } else {
+              throw new Error(`Unbekannter BLOCK_TRANSFER opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'ARITHMETIC_LOGIC_UNIT': {
+            if (opcode === 'COMPARE') {
+              const a = readOperand(extractOperandObj(ops, 'OPERAND_1'));
+              const b = readOperand(extractOperandObj(ops, 'OPERAND_2'));
+              if (updateCPSR) updateFlags((a - b) >>> 0, a, b, 'SUB');
+            } else if (opcode === 'ADD' || opcode === 'SUBTRACT') {
+              const destSrcOp = extractOperandObj(ops, 'DESTINATION_AND_SOURCE_1');
+              const src2Op = extractOperandObj(ops, 'SOURCE_2');
+              const a = readOperand(destSrcOp);
+              const b = readOperand(src2Op);
+              let res = 0;
+              if (opcode === 'ADD') {
+                res = (a + b) >>> 0;
+                if (updateCPSR) updateFlags(res, a, b, 'ADD');
+              } else {
+                res = (a - b) >>> 0;
+                if (updateCPSR) updateFlags(res, a, b, 'SUB');
+              }
+              writeOperand(destSrcOp, res);
+            } else {
+              throw new Error(`Unbekannter ALU opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'BITWISE_LOGIC': {
+            const destSrcOp = extractOperandObj(ops, 'DESTINATION_AND_SOURCE_1');
+            const src2Op = extractOperandObj(ops, 'SOURCE_2');
+            const a = readOperand(destSrcOp);
+            const b = readOperand(src2Op);
+            let res = 0;
+
+            if (opcode === 'AND') res = (a & b) >>> 0;
+            else if (opcode === 'OR') res = (a | b) >>> 0;
+            else if (opcode === 'XOR') res = (a ^ b) >>> 0;
+            else if (opcode === 'SHIFT_LEFT') res = (a << b) >>> 0;
+            else if (opcode === 'SHIFT_RIGHT') res = (a >>> b) >>> 0;
+            else throw new Error(`Unbekannter BITWISE opcode: ${opcode}`);
+
+            if (updateCPSR) {
+              cpu.flags.SF = (res >>> 31) === 1;
+              cpu.flags.ZF = res === 0;
+            }
+            writeOperand(destSrcOp, res);
+            break;
+          }
+
+          case 'SUBROUTINE_UNIT': {
+            if (opcode === 'CALL_PROCEDURE') {
+              push32(cpu.registers.EIP);
+              cpu.registers.EIP = readOperand(extractOperandObj(ops, 'TARGET_ADDRESS'));
+            } else if (opcode === 'RETURN_FROM_PROCEDURE') {
+              cpu.registers.EIP = pop32();
+            } else {
+              throw new Error(`Unbekannter SUBROUTINE opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'BRANCH_UNIT': {
+            if (opcode === 'DECREMENT_AND_BRANCH_IF_NOT_ZERO') {
+              let ecx = (getReg('ECX') - 1) >>> 0;
+              setReg('ECX', ecx);
+              if (ecx !== 0) {
+                cpu.registers.EIP = readOperand(extractOperandObj(ops, 'TARGET_ADDRESS'));
+              }
+            } else {
+              throw new Error(`Unbekannter BRANCH opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'SYSTEM_CONTROL': {
+            if (opcode === 'HALT_EXECUTION') {
+              cpu.halted = true;
+            } else if (opcode === 'SET_DIRECTION_FLAG') {
+              cpu.flags.DF = true;
+            } else if (opcode === 'CLEAR_DIRECTION_FLAG') {
+              cpu.flags.DF = false;
+            } else {
+              throw new Error(`Unbekannter CONTROL opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          default:
+            throw new Error(`Unbekannte Instruction Class: ${instClass}`);
+        }
+
+        if (inst.meta && Array.isArray(inst.meta.assertions)) {
+          for (let assertion of inst.meta.assertions) {
+            if (assertion.type === "REGISTER_VALUE" && getReg(assertion.register) !== assertion.expected_value) {
+              throw new Error(`Assertion Failed für [${assertion.register}]: Erwartet ${assertion.expected_value}, war ${getReg(assertion.register)}`);
+            }
+            if (assertion.type === "FLAG_STATE" && cpu.flags[assertion.flag] !== assertion.expected_value) {
+              throw new Error(`Assertion Failed für Flag [${assertion.flag}]`);
+            }
+          }
+        }
+      } catch (err) {
+        cpu.error = err.message;
+        cpu.halted = true;
+      }
+    }
+
+    // --- UI Rendering ---
+    function updateUI() {
+      // Register
+      ['EAX', 'EBX', 'ECX', 'EDX', 'ESI', 'EDI', 'EBP', 'ESP', 'CS', 'DS', 'ES', 'SS', 'FS', 'GS', 'EIP'].forEach(r => {
+        if (regsUI[r]) regsUI[r].innerText = hex(cpu.registers[r], 8);
+      });
+
+      // EFLAGS Update
+      let eflagsBinary = 0;
+      if (cpu.flags.CF) eflagsBinary |= (1 << 0);
+      if (cpu.flags.ZF) eflagsBinary |= (1 << 6);
+      if (cpu.flags.SF) eflagsBinary |= (1 << 7);
+      if (cpu.flags.DF) eflagsBinary |= (1 << 10);
+      if (cpu.flags.OF) eflagsBinary |= (1 << 11);
+      regsUI['EFLAGS'].innerText = hex(eflagsBinary, 8);
+
+      ['SF', 'ZF', 'CF', 'OF', 'DF'].forEach(f => {
+        const active = cpu.flags[f];
+        flagsUI[f].className = active
+          ? 'px-2 py-1 rounded font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-400'
+          : 'px-2 py-1 rounded border border-neutral-700 text-neutral-600';
+      });
+
+      statusHalted.className = cpu.halted
+        ? 'px-2 py-1 ml-2 rounded font-bold border border-red-500 bg-red-500/20 text-red-400'
+        : 'px-2 py-1 ml-2 rounded border border-red-900/50 bg-red-900/20 text-red-500 opacity-50';
+
+      // Symbol Table UI rendering
+      symbolTableList.innerHTML = '';
+      for (const [name, sym] of Object.entries(cpu.symbolTable)) {
+        const el = document.createElement('div');
+        el.className = 'flex justify-between border-b border-neutral-800 pb-1';
+        if (sym.type === 'CONSTANT') {
+          el.innerHTML = `<span class="text-blue-300 font-bold">${name}</span><span class="text-neutral-500">= ${sym.value}</span>`;
+        } else {
+          el.innerHTML = `<span class="text-purple-300 font-bold">${name}</span><span class="text-neutral-500">@ 0x${hex(sym.address, 6)}</span>`;
+        }
+        symbolTableList.appendChild(el);
+      }
+      if (Object.keys(cpu.symbolTable).length === 0) {
+        symbolTableList.innerHTML = '<span class="text-neutral-600 italic">Keine Symbole im Segment</span>';
+      }
+
+      // Stack UI
+      stackList.innerHTML = '';
+      let currentESP = cpu.registers.ESP;
+      for (let i = 0; i < 6; i++) {
+        if (currentESP >= MEMORY_SIZE) break;
+        const val = readMem(currentESP, 'DWORD');
+        const el = document.createElement('div');
+        el.className = `p-1 px-2 rounded flex justify-between items-center text-xs font-mono border ${i === 0 ? 'border-pink-500/50 bg-pink-500/10' : 'border-neutral-800 bg-neutral-900'}`;
+        el.innerHTML = `<span class="text-neutral-500">ESP+${hex(i * 4, 2)}</span><span class="text-pink-400 font-bold">${hex(val, 8)}</span>`;
+        stackList.appendChild(el);
+        currentESP += 4;
+      }
+
+      // RAM Explorer & VGA Screen
+      renderMemGrid();
+      renderVGA();
+
+      // Trace & Errors
+      try {
+        const program = JSON.parse(editor.value);
+        const textSegment = program.text_segment || [];
+        const current = textSegment[cpu.registers.EIP];
+        if (current && !cpu.halted) {
+          traceEIP.innerText = `EIP: ${hex(cpu.registers.EIP, 4)}`;
+          traceClass.innerText = current.class || 'UNKNOWN_CLASS';
+          traceOP.innerText = (current.prefix ? current.prefix + ' ' : '') + (current.opcode || '-');
+          traceComment.innerText = (current.meta && current.meta.comment) ? current.meta.comment : '';
+        } else {
+          traceClass.innerText = '-';
+          traceOP.innerText = '-';
+          traceComment.innerText = cpu.halted ? 'CPU angehalten' : 'Ende erreicht';
+        }
+      } catch (e) { }
+
+      if (cpu.error) {
+        errorBox.classList.remove('hidden');
+        errorMessage.innerText = cpu.error;
+        stopRunning();
+      } else {
+        errorBox.classList.add('hidden');
+      }
+
+      btnRun.disabled = cpu.halted;
+      btnStep.disabled = cpu.halted;
+    }
+
+    function renderMemGrid() {
+      ramGrid.innerHTML = '';
+      const ROWS = 32;
+      for (let row = 0; row < ROWS; row++) {
+        const rowBaseAddr = memViewOffset + (row * 16);
+
+        const addrEl = document.createElement('div');
+        addrEl.innerText = hex(rowBaseAddr, 6);
+        addrEl.className = 'h-5 flex items-center justify-end pr-2 border-r border-neutral-700 text-neutral-400 font-bold';
+        ramGrid.appendChild(addrEl);
+
+        for (let col = 0; col < 16; col++) {
+          const addr = rowBaseAddr + col;
+          const val = cpu.memory[addr & 0xFFFFFF];
+          const cell = document.createElement('div');
+          cell.innerText = hex(val, 2);
+          cell.className = val !== 0
+            ? 'h-5 flex items-center justify-center text-purple-300 font-bold bg-purple-900/30 rounded'
+            : 'h-5 flex items-center justify-center text-neutral-600';
+          ramGrid.appendChild(cell);
+        }
+      }
+    }
+
+    function renderVGA() {
+      if (!vgaCanvas) return;
+      const ctx = vgaCanvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, 320, 200);
+      const data32 = new Uint32Array(imgData.data.buffer);
+
+      for (let i = 0; i < VRAM_SIZE; i++) {
+        const colorIndex = cpu.memory[VRAM_BASE + i];
+        data32[i] = VGA_PALETTE[colorIndex];
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    // --- Event Listeners & Turbo-Loop ---
+    memOffsetInput.addEventListener('change', (e) => {
+      let parsed = parseInt(e.target.value, 16);
+      if (!isNaN(parsed)) {
+        memViewOffset = parsed & 0xFFFFFF;
+        e.target.value = hex(memViewOffset, 6);
+        updateUI();
+      }
+    });
+
+    btnStep.addEventListener('click', () => {
+      stopRunning();
+      step();
+      updateUI();
+    });
+
+    btnReset.addEventListener('click', () => {
+      stopRunning();
+      resetCPU();
+    });
+
+    btnRun.addEventListener('click', () => {
+      if (isRunning) stopRunning();
+      else startRunning();
+    });
+
+    function startRunning() {
+      btnRun.innerHTML = `<i data-lucide="square" class="w-4 h-4"></i> Stop`;
+      btnRun.classList.replace('bg-emerald-600', 'bg-amber-600');
+      lucide.createIcons();
+      isRunning = true;
+
+      function tick() {
+        if (!isRunning) return;
+
+        for (let i = 0; i < 1000; i++) {
+          if (cpu.halted) break;
+          step();
+        }
+
+        updateUI();
+
+        if (!cpu.halted) {
+          runReq = requestAnimationFrame(tick);
+        } else {
+          stopRunning();
+        }
+      }
+      runReq = requestAnimationFrame(tick);
+    }
+
+    function stopRunning() {
+      isRunning = false;
+      if (runReq) cancelAnimationFrame(runReq);
+      runReq = null;
+      btnRun.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Run`;
+      btnRun.classList.replace('bg-amber-600', 'bg-emerald-600');
+      lucide.createIcons();
+    }
+
+    window.onload = () => {
+      lucide.createIcons();
+      editor.value = JSON.stringify(DEFAULT_PROGRAM, null, 2);
+      resetCPU();
+    };
+  </script>
+</body>
+
+</html>

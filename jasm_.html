@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JASM: Enterprise CISC Interpreter</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+    :root {
+      /* Color Palette */
+      --bg-body: #171717;
+      --bg-panel: rgba(38, 38, 38, 0.5);
+      --bg-input: #0a0a0a;
+      --bg-darker: #121212;
+      --border-light: #404040;
+      --border-dark: #262626;
+
+      --text-main: #f5f5f5;
+      --text-muted: #a3a3a3;
+      --text-dim: #737373;
+
+      --emerald-400: #34d399;
+      --emerald-500: #10b981;
+      --emerald-600: #059669;
+
+      --blue-300: #93c5fd;
+      --blue-400: #60a5fa;
+      --blue-500: #3b82f6;
+      --blue-600: #2563eb;
+
+      --purple-300: #d8b4fe;
+      --purple-400: #c084fc;
+      --purple-900-trans: rgba(88, 28, 135, 0.3);
+
+      --red-400: #f87171;
+      --red-500: #ef4444;
+      --red-900-trans: rgba(127, 29, 29, 0.2);
+      --red-900-border: rgba(127, 29, 29, 0.5);
+
+      --fuchsia-300: #f0abfc;
+      --fuchsia-400: #e879f9;
+      --fuchsia-800-trans: rgba(134, 25, 143, 0.5);
+      --fuchsia-900-trans: rgba(112, 26, 117, 0.5);
+
+      --indigo-300: #a5b4fc;
+      --indigo-800-trans: rgba(55, 48, 163, 0.5);
+      --indigo-900-trans: rgba(49, 46, 129, 0.5);
+
+      --amber-600: #d97706;
+      --orange-400: #fb923c;
+      --orange-500: #f97316;
+      --pink-400: #f472b6;
+      --pink-500-trans: rgba(236, 72, 153, 0.1);
+      --pink-500-border: rgba(236, 72, 153, 0.5);
+    }
+
+    /* Base Styles */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 1rem;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-body);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-light);
+      border-radius: 4px;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 80rem;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      padding: 1rem;
+    }
+
+    .header {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border-dark);
+      padding-bottom: 1.5rem;
+    }
+
+    @media (min-width: 768px) {
+      .header {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
+    .title-group h1 {
+      font-size: 1.875rem;
+      font-weight: 700;
+      background: linear-gradient(to right, var(--blue-400), var(--emerald-400));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      margin-bottom: 0.25rem;
+    }
+
+    .title-group p {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (min-width: 1024px) {
+      .main-grid {
+        grid-template-columns: 5fr 7fr;
+      }
+    }
+
+    /* Buttons */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      font-weight: 500;
+      font-family: inherit;
+      font-size: 0.875rem;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.2s;
+      color: white;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    .btn-run {
+      background-color: var(--emerald-600);
+    }
+
+    .btn-run:hover:not(:disabled) {
+      background-color: var(--emerald-500);
+    }
+
+    .btn-run.running {
+      background-color: var(--amber-600);
+    }
+
+    .btn-step {
+      background-color: var(--blue-600);
+    }
+
+    .btn-step:hover:not(:disabled) {
+      background-color: var(--blue-500);
+    }
+
+    .btn-reset {
+      background-color: #262626;
+      border: 1px solid var(--border-light);
+    }
+
+    .btn-reset:hover:not(:disabled) {
+      background-color: #404040;
+    }
+
+    .btn-ai-gen {
+      background-color: var(--fuchsia-900-trans);
+      color: var(--fuchsia-300);
+      border: 1px solid var(--fuchsia-800-trans);
+      font-size: 0.75rem;
+    }
+
+    .btn-ai-gen:hover {
+      background-color: rgba(112, 26, 117, 0.8);
+    }
+
+    .btn-ai-explain {
+      background-color: var(--indigo-900-trans);
+      color: var(--indigo-300);
+      border: 1px solid var(--indigo-800-trans);
+      font-size: 0.75rem;
+    }
+
+    .btn-ai-explain:hover {
+      background-color: rgba(49, 46, 129, 0.8);
+    }
+
+    /* Panels */
+    .panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-light);
+      border-radius: 1rem;
+      padding: 1.25rem;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-light);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+    }
+
+    .panel-title.emerald {
+      color: var(--emerald-400);
+    }
+
+    .panel-title.pink {
+      color: var(--pink-400);
+    }
+
+    .panel-title.blue {
+      color: var(--blue-400);
+    }
+
+    .panel-title.purple {
+      color: var(--purple-400);
+    }
+
+    .panel-title svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+
+    /* Error Box */
+    .error-box {
+      display: none;
+      background-color: var(--red-900-trans);
+      border: 1px solid var(--red-900-border);
+      color: var(--red-500);
+      padding: 1rem;
+      border-radius: 0.75rem;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .error-box.active {
+      display: flex;
+    }
+
+    .error-box .title {
+      font-weight: 700;
+      font-size: 1.125rem;
+      margin-bottom: 0.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .error-box .message {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.875rem;
+      word-break: break-all;
+    }
+
+    /* Editor & AI Section */
+    .editor-section {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      height: 100%;
+    }
+
+    .ai-panel {
+      background-color: #1a1a1a;
+      border: 1px solid var(--border-dark);
+      border-radius: 0.75rem;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .ai-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--fuchsia-400);
+      font-weight: 600;
+      font-size: 0.875rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .ai-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .ai-controls input {
+      flex: 1;
+      min-width: 200px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-dark);
+      border-radius: 0.25rem;
+      padding: 0.5rem 0.75rem;
+      color: #e5e5e5;
+      font-size: 0.75rem;
+      outline: none;
+    }
+
+    .ai-controls input:focus {
+      border-color: var(--fuchsia-400);
+    }
+
+    .ai-output {
+      display: none;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding: 0.5rem;
+      background-color: var(--bg-input);
+      border-radius: 0.25rem;
+      border: 1px solid var(--border-dark);
+      word-break: break-word;
+      margin-top: 0.5rem;
+    }
+
+    .ai-output.active {
+      display: block;
+    }
+
+    .ai-output.error {
+      color: var(--red-400);
+    }
+
+    .pulse {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: .5;
+      }
+    }
+
+    .editor-textarea {
+      flex: 1;
+      width: 100%;
+      min-height: 600px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-dark);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      color: #dbeafe;
+      font-size: 11px;
+      line-height: 1.2;
+      resize: none;
+      outline: none;
+    }
+
+    .editor-textarea:focus {
+      box-shadow: 0 0 0 2px var(--blue-500);
+    }
+
+    /* Registers Grid */
+    .reg-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+      font-size: 0.75rem;
+    }
+
+    @media (min-width: 1024px) {
+      .reg-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .reg-box {
+      background-color: #1a1a1a;
+      padding: 0.5rem;
+      border-radius: 0.25rem;
+      border: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .reg-box .label {
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .reg-box .val {
+      font-weight: 700;
+      color: var(--emerald-400);
+    }
+
+    .reg-box.purple .val {
+      color: var(--purple-400);
+    }
+
+    .reg-box.blue .val {
+      color: var(--blue-400);
+    }
+
+    .reg-box.orange .val {
+      color: var(--orange-400);
+    }
+
+    .reg-box.dimmed {
+      opacity: 0.5;
+    }
+
+    .reg-box.border-purple {
+      border-bottom: 2px solid var(--purple-500);
+    }
+
+    .reg-box.border-blue {
+      border-bottom: 2px solid var(--blue-500);
+    }
+
+    .reg-box.border-orange {
+      border-bottom: 2px solid var(--orange-500);
+    }
+
+    .tooltip {
+      position: absolute;
+      top: -1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      background-color: black;
+      color: white;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      font-size: 9px;
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    .reg-box:hover .tooltip {
+      display: block;
+    }
+
+    /* Flags */
+    .flags-container {
+      margin-top: 1rem;
+      background-color: #1a1a1a;
+      padding: 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .flags-label {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .flags-list {
+      display: flex;
+      gap: 0.25rem;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    .flag-box {
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      border: 1px solid var(--border-light);
+      color: var(--text-dim);
+    }
+
+    .flag-box.active {
+      border-color: var(--emerald-500);
+      background-color: rgba(16, 185, 129, 0.2);
+      color: var(--emerald-400);
+    }
+
+    .status-box {
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      margin-left: 0.5rem;
+    }
+
+    .status-box.halted {
+      border: 1px solid var(--red-500);
+      background-color: var(--red-900-trans);
+      color: var(--red-400);
+    }
+
+    .status-box.running {
+      border: 1px solid var(--red-900-border);
+      background-color: var(--red-900-trans);
+      color: var(--red-500);
+      opacity: 0.5;
+    }
+
+    /* Symbol Table & Lists */
+    .symbol-table {
+      margin-top: 1rem;
+      background-color: #1a1a1a;
+      padding: 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border-light);
+    }
+
+    .symbol-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .symbol-header span {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .symbol-list,
+    .stack-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      overflow-y: auto;
+    }
+
+    .symbol-list {
+      max-height: 100px;
+      font-size: 10px;
+    }
+
+    .stack-list {
+      max-height: 200px;
+      font-size: 0.875rem;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      padding-bottom: 0.25rem;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .list-item:last-child {
+      border-bottom: none;
+    }
+
+    .stack-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+      border: 1px solid var(--border-dark);
+      background-color: #1a1a1a;
+      font-size: 0.75rem;
+    }
+
+    .stack-item.top {
+      border-color: var(--pink-500-border);
+      background-color: var(--pink-500-trans);
+    }
+
+    .sym-const {
+      color: var(--blue-300);
+      font-weight: 700;
+    }
+
+    .sym-var {
+      color: var(--purple-300);
+      font-weight: 700;
+    }
+
+    .val-text {
+      color: var(--text-muted);
+    }
+
+    /* RAM Explorer */
+    .ram-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .ram-input {
+      width: 6rem;
+      background-color: #1a1a1a;
+      border: 1px solid var(--border-light);
+      border-radius: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      color: var(--purple-300);
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .ram-input:focus {
+      border-color: var(--purple-400);
+    }
+
+    .ram-table {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ram-grid-header {
+      display: grid;
+      grid-template-columns: 80px repeat(16, minmax(0, 1fr));
+      gap: 0.5rem;
+      padding-bottom: 0.5rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border-dark);
+      align-items: center;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .ram-grid-header .offset-label {
+      text-align: right;
+      padding-right: 0.5rem;
+    }
+
+    .ram-content {
+      overflow-y: auto;
+      max-height: 280px;
+      padding-right: 0.25rem;
+    }
+
+    .ram-grid {
+      display: grid;
+      grid-template-columns: 80px repeat(16, minmax(0, 1fr));
+      gap: 0.5rem 0.25rem;
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .ram-addr {
+      height: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 0.5rem;
+      border-right: 1px solid var(--border-light);
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .ram-cell {
+      height: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+    }
+
+    .ram-cell.active {
+      color: var(--purple-300);
+      font-weight: 700;
+      background-color: var(--purple-900-trans);
+      border-radius: 0.25rem;
+    }
+
+    /* VGA Screen */
+    .vga-container {
+      display: flex;
+      justify-content: center;
+      background-color: black;
+      padding: 0.5rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border-light);
+    }
+
+    .vga-canvas {
+      border-radius: 0.25rem;
+      width: 100%;
+      max-width: 320px;
+      aspect-ratio: 16/10;
+      image-rendering: pixelated;
+    }
+
+    /* Next Instruction Trace */
+    .trace-box {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      background-color: rgba(59, 130, 246, 0.05);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      padding: 1rem;
+      border-radius: 0.75rem;
+    }
+
+    .trace-eip {
+      padding: 0.25rem 0.75rem;
+      background-color: var(--blue-600);
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .trace-details {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .trace-class {
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--blue-400);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.25rem;
+      opacity: 0.7;
+    }
+
+    .trace-op {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.125rem;
+      color: var(--blue-300);
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .trace-comment {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .trace-header {
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="title-group">
+        <h1>JASM: Enterprise CISC CPU</h1>
+        <p>Data/Text-Segmente, Symbol Tables & Variablen-Deklaration</p>
+      </div>
+      <div class="btn-group">
+        <button id="btn-run" class="btn btn-run">
+          <i data-lucide="play"></i> Run
+        </button>
+        <button id="btn-step" class="btn btn-step">
+          <i data-lucide="step-forward"></i> Step
+        </button>
+        <button id="btn-reset" class="btn btn-reset">
+          <i data-lucide="rotate-ccw"></i> Reset/Compile
+        </button>
+      </div>
+    </header>
+
+    <!-- Error Message Box -->
+    <div id="error-box" class="error-box">
+      <i data-lucide="shield-alert"></i>
+      <div>
+        <div class="title">Kernel Panic / Compile Error</div>
+        <span id="error-message" class="message"></span>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- Code Editor Column -->
+      <div class="editor-section">
+        <div class="panel-title blue">
+          <i data-lucide="code"></i> <span>Segmented AST-JSON (.data & .text)</span>
+        </div>
+
+        <!-- AI Assistant UI -->
+        <div class="ai-panel">
+          <div class="ai-title">
+            <i data-lucide="sparkles"></i> <span>KI-Assistent (Gemini)</span>
+          </div>
+          <div class="ai-controls">
+            <input type="text" id="ai-prompt" placeholder="Bsp: Färbe die obere Hälfte des Bildschirms rot...">
+            <button id="btn-ai-gen" class="btn btn-ai-gen">
+              <i data-lucide="wand-2"></i> ✨ Generieren
+            </button>
+            <button id="btn-ai-explain" class="btn btn-ai-explain">
+              <i data-lucide="message-square"></i> ✨ Erklären
+            </button>
+          </div>
+          <div id="ai-output" class="ai-output"></div>
+        </div>
+
+        <textarea id="json-editor" spellcheck="false" class="editor-textarea"></textarea>
+      </div>
+
+      <!-- CPU State Column -->
+      <div class="main-grid" style="grid-template-columns: 1fr; gap: 1.5rem;">
+
+        <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
+          <!-- Registers & Flags -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title emerald">
+                <i data-lucide="cpu"></i> <span>IA-32 Register Bank</span>
+              </div>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Voller 8/16/32-Bit Zugriff</span>
+            </div>
+
+            <div class="reg-grid font-mono">
+              <div class="reg-box"><span class="label">EAX</span><span id="reg-EAX" class="val">00000000</span>
+                <div class="tooltip">AX, AH, AL</div>
+              </div>
+              <div class="reg-box"><span class="label">EBX</span><span id="reg-EBX" class="val">00000000</span>
+                <div class="tooltip">BX, BH, BL</div>
+              </div>
+              <div class="reg-box"><span class="label">ECX</span><span id="reg-ECX" class="val">00000000</span>
+                <div class="tooltip">CX, CH, CL</div>
+              </div>
+              <div class="reg-box"><span class="label">EDX</span><span id="reg-EDX" class="val">00000000</span>
+                <div class="tooltip">DX, DH, DL</div>
+              </div>
+
+              <div class="reg-box"><span class="label">ESI</span><span id="reg-ESI" class="val">00000000</span>
+                <div class="tooltip">SI</div>
+              </div>
+              <div class="reg-box"><span class="label">EDI</span><span id="reg-EDI" class="val">00000000</span>
+                <div class="tooltip">DI</div>
+              </div>
+              <div class="reg-box border-purple purple"><span class="label">EBP</span><span id="reg-EBP"
+                  class="val">00000000</span>
+                <div class="tooltip">BP</div>
+              </div>
+              <div class="reg-box border-purple purple"><span class="label">ESP</span><span id="reg-ESP"
+                  class="val">00000000</span>
+                <div class="tooltip">SP</div>
+              </div>
+
+              <div class="reg-box dimmed"><span class="label">CS</span><span id="reg-CS" class="val">00000000</span>
+              </div>
+              <div class="reg-box dimmed"><span class="label">DS</span><span id="reg-DS" class="val">00000000</span>
+              </div>
+              <div class="reg-box dimmed"><span class="label">ES</span><span id="reg-ES" class="val">00000000</span>
+              </div>
+              <div class="reg-box dimmed"><span class="label">SS</span><span id="reg-SS" class="val">00000000</span>
+              </div>
+              <div class="reg-box dimmed"><span class="label">FS</span><span id="reg-FS" class="val">00000000</span>
+              </div>
+              <div class="reg-box dimmed"><span class="label">GS</span><span id="reg-GS" class="val">00000000</span>
+              </div>
+              <div class="reg-box border-orange orange"><span class="label">EFLAGS</span><span id="reg-EFLAGS"
+                  class="val">00000000</span></div>
+              <div class="reg-box border-blue blue"><span class="label">EIP</span><span id="reg-EIP"
+                  class="val">00000000</span></div>
+            </div>
+
+            <!-- EFLAGS -->
+            <div class="flags-container">
+              <span class="flags-label">EFLAGS (Status)</span>
+              <div class="flags-list font-mono">
+                <div id="flag-SF" class="flag-box" title="Sign Flag">SF</div>
+                <div id="flag-ZF" class="flag-box" title="Zero Flag">ZF</div>
+                <div id="flag-CF" class="flag-box" title="Carry Flag">CF</div>
+                <div id="flag-OF" class="flag-box" title="Overflow Flag">OF</div>
+                <div id="flag-DF" class="flag-box" title="Direction Flag">DF</div>
+                <div id="status-halted" class="status-box running">HLT</div>
+              </div>
+            </div>
+
+            <!-- Symbol Table -->
+            <div class="symbol-table">
+              <div class="symbol-header">
+                <span>Symbol Table (.data)</span>
+                <i data-lucide="book-open"></i>
+              </div>
+              <div id="symbol-table-list" class="symbol-list font-mono">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Stack View -->
+          <div class="panel">
+            <div class="panel-header" style="margin-bottom: 0.5rem;">
+              <div class="panel-title pink">
+                <i data-lucide="layers"></i> <span>Stack (ESP)</span>
+              </div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">Full
+                Descending</div>
+            </div>
+            <div id="stack-list" class="stack-list font-mono">
+              <!-- Generated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- VGA Screen View -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title blue">
+              <i data-lucide="monitor"></i> <span>VGA Memory-Mapped Display (320x200)</span>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">VRAM:
+              0x0A0000 - 0x0AF9FF</div>
+          </div>
+          <div class="vga-container">
+            <canvas id="vga-display" width="320" height="200" class="vga-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- RAM View -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title purple">
+              <i data-lucide="database"></i> <span>RAM Explorer (16 MB)</span>
+            </div>
+            <div class="ram-header-controls">
+              <label>Gehe zu (Hex):</label>
+              <input type="text" id="mem-offset-input" value="001000" class="ram-input">
+            </div>
+          </div>
+
+          <div class="ram-table">
+            <div class="ram-grid-header">
+              <div class="offset-label">OFFSET</div>
+              <div>00</div>
+              <div>01</div>
+              <div>02</div>
+              <div>03</div>
+              <div>04</div>
+              <div>05</div>
+              <div>06</div>
+              <div>07</div>
+              <div>08</div>
+              <div>09</div>
+              <div>0A</div>
+              <div>0B</div>
+              <div>0C</div>
+              <div>0D</div>
+              <div>0E</div>
+              <div>0F</div>
+            </div>
+            <div class="ram-content">
+              <div id="ram-grid" class="ram-grid">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Next Instruction Trace -->
+        <div class="panel" style="padding: 1.25rem;">
+          <h3 class="trace-header">Nächste CISC-Micro-Operation (EIP)</h3>
+          <div class="trace-box">
+            <div id="trace-eip" class="trace-eip font-mono">EIP: 0000</div>
+            <div class="trace-details">
+              <div id="trace-class" class="trace-class">DATA_TRANSFER</div>
+              <div id="trace-op" class="trace-op">MOVE</div>
+            </div>
+            <div id="trace-comment" class="trace-comment font-mono">Initialisiere...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CISC CPU Architektur mit Segmenten & Variablen ---
+    const MEMORY_SIZE = 16 * 1024 * 1024; // 16 MB RAM
+    const INITIAL_ESP = 0x00FFFF00;
+    const VRAM_BASE = 0x0A0000;
+    const VRAM_SIZE = 320 * 200;
+
+    // Palette generieren (3-3-2 RGB)
+    const VGA_PALETTE = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const r = (i >> 5) * 36;
+      const g = ((i >> 2) & 7) * 36;
+      const b = (i & 3) * 85;
+      VGA_PALETTE[i] = (255 << 24) | (b << 16) | (g << 8) | r;
+    }
+
+    const INITIAL_STATE = {
+      registers: {
+        EAX: 0, EBX: 0, ECX: 0, EDX: 0,
+        ESI: 0, EDI: 0, EBP: 0, ESP: INITIAL_ESP,
+        CS: 0, DS: 0, ES: 0, SS: 0, FS: 0, GS: 0,
+        EFLAGS: 0, EIP: 0
+      },
+      flags: { SF: false, ZF: false, CF: false, OF: false, DF: false },
+      memory: new Uint8Array(MEMORY_SIZE),
+      symbolTable: {},
+      halted: false,
+      error: null
+    };
+
+    const REG_MAP = {
+      'EAX': { base: 'EAX', bits: 32, offset: 0 }, 'AX': { base: 'EAX', bits: 16, offset: 0 }, 'AH': { base: 'EAX', bits: 8, offset: 8 }, 'AL': { base: 'EAX', bits: 8, offset: 0 },
+      'EBX': { base: 'EBX', bits: 32, offset: 0 }, 'BX': { base: 'EBX', bits: 16, offset: 0 }, 'BH': { base: 'EBX', bits: 8, offset: 8 }, 'BL': { base: 'EBX', bits: 8, offset: 0 },
+      'ECX': { base: 'ECX', bits: 32, offset: 0 }, 'CX': { base: 'ECX', bits: 16, offset: 0 }, 'CH': { base: 'ECX', bits: 8, offset: 8 }, 'CL': { base: 'ECX', bits: 8, offset: 0 },
+      'EDX': { base: 'EDX', bits: 32, offset: 0 }, 'DX': { base: 'EDX', bits: 16, offset: 0 }, 'DH': { base: 'EDX', bits: 8, offset: 8 }, 'DL': { base: 'EDX', bits: 8, offset: 0 },
+      'ESI': { base: 'ESI', bits: 32, offset: 0 }, 'SI': { base: 'ESI', bits: 16, offset: 0 },
+      'EDI': { base: 'EDI', bits: 32, offset: 0 }, 'DI': { base: 'EDI', bits: 16, offset: 0 },
+      'EBP': { base: 'EBP', bits: 32, offset: 0 }, 'BP': { base: 'EBP', bits: 16, offset: 0 },
+      'ESP': { base: 'ESP', bits: 32, offset: 0 }, 'SP': { base: 'ESP', bits: 16, offset: 0 },
+      'EIP': { base: 'EIP', bits: 32, offset: 0 }
+    };
+
+    let cpu = null;
+    let isRunning = false;
+    let runReq = null;
+    let memViewOffset = 0x001000;
+
+    const DEFAULT_PROGRAM = {
+      "data_segment": [
+        {
+          "identifier": "VRAM_BASE_PTR",
+          "type": "CONSTANT",
+          "value": 655360
+        },
+        {
+          "identifier": "SCREEN_SIZE",
+          "type": "CONSTANT",
+          "value": 64000
+        },
+        {
+          "identifier": "BG_COLOR",
+          "type": "MEMORY_VARIABLE",
+          "allocation_size": "BYTE",
+          "initial_value": 224
+        },
+        {
+          "identifier": "STRIPE_COLOR",
+          "type": "MEMORY_VARIABLE",
+          "allocation_size": "BYTE",
+          "initial_value": 28
+        }
+      ],
+      "text_segment": [
+        {
+          "class": "SYSTEM_CONTROL", "opcode": "CLEAR_DIRECTION_FLAG",
+          "meta": { "comment": "DF = 0 (Pointer wachsen nach oben)" }
+        },
+        {
+          "class": "DATA_TRANSFER", "opcode": "MOVE",
+          "operands": [
+            { "role": "DESTINATION", "type": "REGISTER", "value": "EDI" },
+            { "role": "SOURCE", "type": "SYMBOL_REFERENCE", "value": "VRAM_BASE_PTR" }
+          ],
+          "meta": { "comment": "EDI = Konstante VRAM_BASE_PTR (0x0A0000)" }
+        },
+        {
+          "class": "DATA_TRANSFER", "opcode": "MOVE",
+          "operands": [
+            { "role": "DESTINATION", "type": "REGISTER", "value": "ECX" },
+            { "role": "SOURCE", "type": "SYMBOL_REFERENCE", "value": "SCREEN_SIZE" }
+          ],
+          "meta": { "comment": "Loop Counter ECX auf Bildschirmgröße setzen" }
+        },
+        {
+          "class": "DATA_TRANSFER", "opcode": "MOVE",
+          "operands": [
+            { "role": "DESTINATION", "type": "REGISTER", "value": "EAX" },
+            { "role": "SOURCE", "type": "SYMBOL_REFERENCE", "value": "BG_COLOR", "access_size": "BYTE" }
+          ],
+          "meta": { "comment": "AL = Lese Variable BG_COLOR aus dem RAM" }
+        },
+        {
+          "class": "BLOCK_TRANSFER", "opcode": "STORE_STRING",
+          "prefix": "REPEAT_WHILE_NOT_ZERO",
+          "access_size": "BYTE",
+          "meta": { "comment": "REP STOSB: Fülle VRAM mit AL (BG_COLOR)" }
+        },
+        {
+          "class": "SYSTEM_CONTROL", "opcode": "HALT_EXECUTION",
+          "meta": { "comment": "Ausführung beendet." }
+        }
+      ]
+    };
+
+    // --- DOM Elements ---
+    const editor = document.getElementById('json-editor');
+    const regsUI = {};
+    const regNames = ['EAX', 'EBX', 'ECX', 'EDX', 'ESI', 'EDI', 'EBP', 'ESP', 'CS', 'DS', 'ES', 'SS', 'FS', 'GS', 'EFLAGS', 'EIP'];
+    regNames.forEach(r => { regsUI[r] = document.getElementById(`reg-${r}`); });
+
+    const flagsUI = {};
+    ['SF', 'ZF', 'CF', 'OF', 'DF'].forEach(f => { flagsUI[f] = document.getElementById(`flag-${f}`); });
+
+    const statusHalted = document.getElementById('status-halted');
+    const symbolTableList = document.getElementById('symbol-table-list');
+    const stackList = document.getElementById('stack-list');
+    const ramGrid = document.getElementById('ram-grid');
+    const memOffsetInput = document.getElementById('mem-offset-input');
+    const vgaCanvas = document.getElementById('vga-display');
+
+    const traceEIP = document.getElementById('trace-eip');
+    const traceClass = document.getElementById('trace-class');
+    const traceOP = document.getElementById('trace-op');
+    const traceComment = document.getElementById('trace-comment');
+    const errorBox = document.getElementById('error-box');
+    const errorMessage = document.getElementById('error-message');
+
+    const btnRun = document.getElementById('btn-run');
+    const btnStep = document.getElementById('btn-step');
+    const btnReset = document.getElementById('btn-reset');
+
+    // --- Hilfsfunktionen für Sub-Register & RAM ---
+    function hex(val, padding = 8) {
+      return (val >>> 0).toString(16).padStart(padding, '0').toUpperCase();
+    }
+
+    function deepCloneState(state) {
+      return {
+        registers: { ...state.registers },
+        flags: { ...state.flags },
+        memory: new Uint8Array(state.memory),
+        symbolTable: { ...state.symbolTable },
+        halted: state.halted,
+        error: state.error
+      };
+    }
+
+    function readMem(addr, sizeStr = 'DWORD') {
+      addr = addr >>> 0;
+      if (sizeStr === 'BYTE') {
+        if (addr >= MEMORY_SIZE) throw new Error(`RAM Lesefehler an ${hex(addr)}`);
+        return cpu.memory[addr];
+      } else if (sizeStr === 'WORD') {
+        if (addr + 1 >= MEMORY_SIZE) throw new Error(`RAM Lesefehler an ${hex(addr)}`);
+        return cpu.memory[addr] | (cpu.memory[addr + 1] << 8);
+      } else {
+        if (addr + 3 >= MEMORY_SIZE) throw new Error(`RAM Lesefehler an ${hex(addr)}`);
+        return (cpu.memory[addr]) | (cpu.memory[addr + 1] << 8) | (cpu.memory[addr + 2] << 16) | (cpu.memory[addr + 3] << 24);
+      }
+    }
+
+    function writeMem(addr, val, sizeStr = 'DWORD') {
+      addr = addr >>> 0;
+      if (sizeStr === 'BYTE') {
+        if (addr >= MEMORY_SIZE) throw new Error(`RAM Schreibfehler an ${hex(addr)}`);
+        cpu.memory[addr] = val & 0xFF;
+      } else if (sizeStr === 'WORD') {
+        if (addr + 1 >= MEMORY_SIZE) throw new Error(`RAM Schreibfehler an ${hex(addr)}`);
+        cpu.memory[addr] = val & 0xFF;
+        cpu.memory[addr + 1] = (val >>> 8) & 0xFF;
+      } else {
+        if (addr + 3 >= MEMORY_SIZE) throw new Error(`RAM Schreibfehler an ${hex(addr)}`);
+        cpu.memory[addr] = val & 0xFF;
+        cpu.memory[addr + 1] = (val >>> 8) & 0xFF;
+        cpu.memory[addr + 2] = (val >>> 16) & 0xFF;
+        cpu.memory[addr + 3] = (val >>> 24) & 0xFF;
+      }
+    }
+
+    function push32(val) {
+      cpu.registers.ESP = (cpu.registers.ESP - 4) >>> 0;
+      writeMem(cpu.registers.ESP, val, 'DWORD');
+    }
+
+    function pop32() {
+      const val = readMem(cpu.registers.ESP, 'DWORD');
+      cpu.registers.ESP = (cpu.registers.ESP + 4) >>> 0;
+      return val;
+    }
+
+    function resetCPU() {
+      cpu = deepCloneState(INITIAL_STATE);
+      errorBox.classList.remove('active');
+
+      try {
+        const program = JSON.parse(editor.value);
+        let currentDataPtr = 0x001000;
+
+        if (program.data_segment && Array.isArray(program.data_segment)) {
+          program.data_segment.forEach(decl => {
+            if (decl.type === 'CONSTANT') {
+              cpu.symbolTable[decl.identifier] = { type: 'CONSTANT', value: decl.value >>> 0 };
+            } else if (decl.type === 'MEMORY_VARIABLE') {
+              let addr = decl.fixed_address !== undefined ? decl.fixed_address : currentDataPtr;
+              let sizeStr = decl.allocation_size || 'DWORD';
+
+              cpu.symbolTable[decl.identifier] = { type: 'MEMORY_VARIABLE', address: addr, size: sizeStr };
+
+              if (decl.initial_value !== undefined) {
+                writeMem(addr, decl.initial_value, sizeStr);
+              }
+
+              if (decl.fixed_address === undefined) {
+                currentDataPtr += (sizeStr === 'BYTE' ? 1 : (sizeStr === 'WORD' ? 2 : 4));
+              }
+            }
+          });
+        }
+      } catch (e) {
+        cpu.error = "Kompilierfehler: " + e.message;
+        cpu.halted = true;
+      }
+
+      updateUI();
+    }
+
+    function getReg(name) {
+      const info = REG_MAP[name.toUpperCase()];
+      if (!info) throw new Error(`Unbekanntes Register: ${name}`);
+      let val = cpu.registers[info.base];
+
+      if (info.bits === 32) return val >>> 0;
+      if (info.bits === 16) return (val & 0xFFFF) >>> 0;
+      if (info.bits === 8) return ((val >>> info.offset) & 0xFF) >>> 0;
+      return 0;
+    }
+
+    function setReg(name, value) {
+      const info = REG_MAP[name.toUpperCase()];
+      if (!info) throw new Error(`Unbekanntes Register: ${name}`);
+      let current = cpu.registers[info.base];
+
+      if (info.bits === 32) {
+        cpu.registers[info.base] = value >>> 0;
+      } else if (info.bits === 16) {
+        cpu.registers[info.base] = (current & 0xFFFF0000) | (value & 0xFFFF);
+      } else if (info.bits === 8) {
+        let mask = ~(0xFF << info.offset);
+        cpu.registers[info.base] = (current & mask) | ((value & 0xFF) << info.offset);
+      }
+      cpu.registers[info.base] >>>= 0;
+    }
+
+    function extractOperandObj(operandsArray, role) {
+      if (!Array.isArray(operandsArray)) return null;
+      return operandsArray.find(op => op.role === role);
+    }
+
+    function readOperand(opDef) {
+      if (!opDef) return 0;
+      if (opDef.type === 'REGISTER') return getReg(opDef.value);
+      if (opDef.type === 'IMMEDIATE') return opDef.value >>> 0;
+
+      if (opDef.type === 'SYMBOL_REFERENCE') {
+        const sym = cpu.symbolTable[opDef.value];
+        if (!sym) throw new Error(`Unbekanntes Symbol: ${opDef.value}`);
+        if (sym.type === 'CONSTANT') return sym.value;
+        if (sym.type === 'MEMORY_VARIABLE') {
+          return readMem(sym.address, opDef.access_size || sym.size);
+        }
+      }
+
+      const accessSize = opDef.access_size || 'DWORD';
+      if (opDef.type === 'COMPLEX_MEMORY_OPERAND') {
+        const addr = calculateComplexAddress(opDef.addressing_components);
+        return readMem(addr, accessSize);
+      }
+      if (opDef.type === 'AUTO_INCREMENT_MEMORY_OPERAND') {
+        const addr = getReg(opDef.base_register);
+        const val = readMem(addr, accessSize);
+        setReg(opDef.base_register, (addr + opDef.increment_amount) >>> 0);
+        return val;
+      }
+      if (opDef.type === 'ABSOLUTE_INDEX') return opDef.value >>> 0;
+      throw new Error(`Unbekannter Operandentyp: ${opDef.type}`);
+    }
+
+    function writeOperand(opDef, value) {
+      if (!opDef) throw new Error("Kein Operand zum Schreiben");
+      if (opDef.type === 'REGISTER') {
+        setReg(opDef.value, value);
+      } else if (opDef.type === 'SYMBOL_REFERENCE') {
+        const sym = cpu.symbolTable[opDef.value];
+        if (!sym) throw new Error(`Unbekanntes Symbol: ${opDef.value}`);
+        if (sym.type === 'CONSTANT') throw new Error(`Schreiben auf Konstante '${opDef.value}' nicht erlaubt.`);
+        writeMem(sym.address, value, opDef.access_size || sym.size);
+      } else {
+        const accessSize = opDef.access_size || 'DWORD';
+        if (opDef.type === 'COMPLEX_MEMORY_OPERAND') {
+          const addr = calculateComplexAddress(opDef.addressing_components);
+          writeMem(addr, value, accessSize);
+        } else if (opDef.type === 'AUTO_INCREMENT_MEMORY_OPERAND') {
+          const addr = getReg(opDef.base_register);
+          writeMem(addr, value, accessSize);
+          setReg(opDef.base_register, (addr + opDef.increment_amount) >>> 0);
+        } else {
+          throw new Error(`Operand vom Typ ${opDef.type} nicht beschreibbar.`);
+        }
+      }
+    }
+
+    function calculateComplexAddress(components) {
+      if (!components) return 0;
+      let addr = 0;
+      if (components.base_register) addr += getReg(components.base_register);
+      if (components.index_register) {
+        let idx = getReg(components.index_register);
+        let scale = 1;
+        if (components.scale_factor && components.scale_factor.type === 'SCALAR_MULTIPLIER') {
+          scale = components.scale_factor.value;
+        }
+        addr += (idx * scale);
+      }
+      if (components.displacement && components.displacement.type === 'CONSTANT_OFFSET') {
+        addr += components.displacement.value;
+      }
+      return addr >>> 0;
+    }
+
+    function updateFlags(res, a, b, operation) {
+      res = res >>> 0; a = a >>> 0; b = b >>> 0;
+      cpu.flags.SF = (res >>> 31) === 1;
+      cpu.flags.ZF = res === 0;
+
+      if (operation === 'ADD') {
+        cpu.flags.CF = (a + b) > 0xFFFFFFFF;
+        cpu.flags.OF = ((~(a ^ b)) & (a ^ res) & 0x80000000) !== 0;
+      } else if (operation === 'SUB') {
+        cpu.flags.CF = a >= b;
+        cpu.flags.OF = ((a ^ b) & (a ^ res) & 0x80000000) !== 0;
+      }
+    }
+
+    function step() {
+      if (cpu.halted) return;
+      let program;
+      try {
+        program = JSON.parse(editor.value);
+      } catch (e) {
+        cpu.error = "Ungültiges JSON-Format im Editor.";
+        cpu.halted = true;
+        return;
+      }
+
+      const textSegment = program.text_segment || [];
+      if (cpu.registers.EIP >= textSegment.length) {
+        cpu.halted = true;
+        return;
+      }
+
+      const inst = textSegment[cpu.registers.EIP];
+      cpu.registers.EIP++;
+
+      try {
+        const instClass = (inst.class || '').toUpperCase();
+        const opcode = (inst.opcode || '').toUpperCase();
+        const prefix = (inst.prefix || '').toUpperCase();
+        const ops = inst.operands || [];
+        const updateCPSR = !!inst.update_flags;
+
+        switch (instClass) {
+          case 'DATA_TRANSFER': {
+            if (opcode === 'MOVE') {
+              const destOp = extractOperandObj(ops, 'DESTINATION');
+              const srcOp = extractOperandObj(ops, 'SOURCE');
+              writeOperand(destOp, readOperand(srcOp));
+            } else {
+              throw new Error(`Unbekannter DATA_TRANSFER: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'BLOCK_TRANSFER': {
+            if (opcode === 'STORE_STRING') {
+              const size = inst.access_size || 'BYTE';
+              const stepBytes = size === 'DWORD' ? 4 : (size === 'WORD' ? 2 : 1);
+              const sourceReg = size === 'DWORD' ? 'EAX' : (size === 'WORD' ? 'AX' : 'AL');
+
+              const executeStos = () => {
+                const val = getReg(sourceReg);
+                const addr = getReg('EDI');
+                writeMem(addr, val, size);
+                setReg('EDI', cpu.flags.DF ? addr - stepBytes : addr + stepBytes);
+              };
+
+              if (prefix === 'REPEAT_WHILE_NOT_ZERO') {
+                let count = 0;
+                while (getReg('ECX') !== 0 && count < 1000000) {
+                  executeStos();
+                  setReg('ECX', getReg('ECX') - 1);
+                  count++;
+                }
+              } else {
+                executeStos();
+              }
+            } else {
+              throw new Error(`Unbekannter BLOCK_TRANSFER opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'ARITHMETIC_LOGIC_UNIT': {
+            if (opcode === 'COMPARE') {
+              const a = readOperand(extractOperandObj(ops, 'OPERAND_1'));
+              const b = readOperand(extractOperandObj(ops, 'OPERAND_2'));
+              if (updateCPSR) updateFlags((a - b) >>> 0, a, b, 'SUB');
+            } else if (opcode === 'ADD' || opcode === 'SUBTRACT') {
+              const destSrcOp = extractOperandObj(ops, 'DESTINATION_AND_SOURCE_1');
+              const src2Op = extractOperandObj(ops, 'SOURCE_2');
+              const a = readOperand(destSrcOp);
+              const b = readOperand(src2Op);
+              let res = 0;
+              if (opcode === 'ADD') {
+                res = (a + b) >>> 0;
+                if (updateCPSR) updateFlags(res, a, b, 'ADD');
+              } else {
+                res = (a - b) >>> 0;
+                if (updateCPSR) updateFlags(res, a, b, 'SUB');
+              }
+              writeOperand(destSrcOp, res);
+            } else {
+              throw new Error(`Unbekannter ALU opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'BITWISE_LOGIC': {
+            const destSrcOp = extractOperandObj(ops, 'DESTINATION_AND_SOURCE_1');
+            const src2Op = extractOperandObj(ops, 'SOURCE_2');
+            const a = readOperand(destSrcOp);
+            const b = readOperand(src2Op);
+            let res = 0;
+
+            if (opcode === 'AND') res = (a & b) >>> 0;
+            else if (opcode === 'OR') res = (a | b) >>> 0;
+            else if (opcode === 'XOR') res = (a ^ b) >>> 0;
+            else if (opcode === 'SHIFT_LEFT') res = (a << b) >>> 0;
+            else if (opcode === 'SHIFT_RIGHT') res = (a >>> b) >>> 0;
+            else throw new Error(`Unbekannter BITWISE opcode: ${opcode}`);
+
+            if (updateCPSR) {
+              cpu.flags.SF = (res >>> 31) === 1;
+              cpu.flags.ZF = res === 0;
+            }
+            writeOperand(destSrcOp, res);
+            break;
+          }
+
+          case 'SUBROUTINE_UNIT': {
+            if (opcode === 'CALL_PROCEDURE') {
+              push32(cpu.registers.EIP);
+              cpu.registers.EIP = readOperand(extractOperandObj(ops, 'TARGET_ADDRESS'));
+            } else if (opcode === 'RETURN_FROM_PROCEDURE') {
+              cpu.registers.EIP = pop32();
+            } else {
+              throw new Error(`Unbekannter SUBROUTINE opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'BRANCH_UNIT': {
+            if (opcode === 'DECREMENT_AND_BRANCH_IF_NOT_ZERO') {
+              let ecx = (getReg('ECX') - 1) >>> 0;
+              setReg('ECX', ecx);
+              if (ecx !== 0) {
+                cpu.registers.EIP = readOperand(extractOperandObj(ops, 'TARGET_ADDRESS'));
+              }
+            } else {
+              throw new Error(`Unbekannter BRANCH opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          case 'SYSTEM_CONTROL': {
+            if (opcode === 'HALT_EXECUTION') {
+              cpu.halted = true;
+            } else if (opcode === 'SET_DIRECTION_FLAG') {
+              cpu.flags.DF = true;
+            } else if (opcode === 'CLEAR_DIRECTION_FLAG') {
+              cpu.flags.DF = false;
+            } else {
+              throw new Error(`Unbekannter CONTROL opcode: ${opcode}`);
+            }
+            break;
+          }
+
+          default:
+            throw new Error(`Unbekannte Instruction Class: ${instClass}`);
+        }
+
+        if (inst.meta && Array.isArray(inst.meta.assertions)) {
+          for (let assertion of inst.meta.assertions) {
+            if (assertion.type === "REGISTER_VALUE" && getReg(assertion.register) !== assertion.expected_value) {
+              throw new Error(`Assertion Failed für [${assertion.register}]: Erwartet ${assertion.expected_value}, war ${getReg(assertion.register)}`);
+            }
+            if (assertion.type === "FLAG_STATE" && cpu.flags[assertion.flag] !== assertion.expected_value) {
+              throw new Error(`Assertion Failed für Flag [${assertion.flag}]`);
+            }
+          }
+        }
+      } catch (err) {
+        cpu.error = err.message;
+        cpu.halted = true;
+      }
+    }
+
+    // --- UI Rendering ---
+    function updateUI() {
+      // Register
+      ['EAX', 'EBX', 'ECX', 'EDX', 'ESI', 'EDI', 'EBP', 'ESP', 'CS', 'DS', 'ES', 'SS', 'FS', 'GS', 'EIP'].forEach(r => {
+        if (regsUI[r]) regsUI[r].innerText = hex(cpu.registers[r], 8);
+      });
+
+      // EFLAGS Update
+      let eflagsBinary = 0;
+      if (cpu.flags.CF) eflagsBinary |= (1 << 0);
+      if (cpu.flags.ZF) eflagsBinary |= (1 << 6);
+      if (cpu.flags.SF) eflagsBinary |= (1 << 7);
+      if (cpu.flags.DF) eflagsBinary |= (1 << 10);
+      if (cpu.flags.OF) eflagsBinary |= (1 << 11);
+      regsUI['EFLAGS'].innerText = hex(eflagsBinary, 8);
+
+      ['SF', 'ZF', 'CF', 'OF', 'DF'].forEach(f => {
+        const active = cpu.flags[f];
+        flagsUI[f].className = active ? 'flag-box active' : 'flag-box';
+      });
+
+      statusHalted.className = cpu.halted ? 'status-box halted' : 'status-box running';
+
+      // Symbol Table UI
+      symbolTableList.innerHTML = '';
+      for (const [name, sym] of Object.entries(cpu.symbolTable)) {
+        const el = document.createElement('div');
+        el.className = 'list-item';
+        if (sym.type === 'CONSTANT') {
+          el.innerHTML = `<span class="sym-const">${name}</span><span class="val-text">= ${sym.value}</span>`;
+        } else {
+          el.innerHTML = `<span class="sym-var">${name}</span><span class="val-text">@ 0x${hex(sym.address, 6)}</span>`;
+        }
+        symbolTableList.appendChild(el);
+      }
+      if (Object.keys(cpu.symbolTable).length === 0) {
+        symbolTableList.innerHTML = '<span class="val-text" style="font-style: italic;">Keine Symbole im Segment</span>';
+      }
+
+      // Stack UI
+      stackList.innerHTML = '';
+      let currentESP = cpu.registers.ESP;
+      for (let i = 0; i < 6; i++) {
+        if (currentESP >= MEMORY_SIZE) break;
+        const val = readMem(currentESP, 'DWORD');
+        const el = document.createElement('div');
+        el.className = i === 0 ? 'stack-item top' : 'stack-item';
+        el.innerHTML = `<span class="val-text">ESP+${hex(i * 4, 2)}</span><span style="color: var(--pink-400); font-weight: 700;">${hex(val, 8)}</span>`;
+        stackList.appendChild(el);
+        currentESP += 4;
+      }
+
+      // RAM & VGA
+      renderMemGrid();
+      renderVGA();
+
+      // Trace & Errors
+      try {
+        const program = JSON.parse(editor.value);
+        const textSegment = program.text_segment || [];
+        const current = textSegment[cpu.registers.EIP];
+        if (current && !cpu.halted) {
+          traceEIP.innerText = `EIP: ${hex(cpu.registers.EIP, 4)}`;
+          traceClass.innerText = current.class || 'UNKNOWN_CLASS';
+          traceOP.innerText = (current.prefix ? current.prefix + ' ' : '') + (current.opcode || '-');
+          traceComment.innerText = (current.meta && current.meta.comment) ? current.meta.comment : '';
+        } else {
+          traceClass.innerText = '-';
+          traceOP.innerText = '-';
+          traceComment.innerText = cpu.halted ? 'CPU angehalten' : 'Ende erreicht';
+        }
+      } catch (e) { }
+
+      if (cpu.error) {
+        errorBox.classList.add('active');
+        errorMessage.innerText = cpu.error;
+        stopRunning();
+      } else {
+        errorBox.classList.remove('active');
+      }
+
+      btnRun.disabled = cpu.halted;
+      btnStep.disabled = cpu.halted;
+    }
+
+    function renderMemGrid() {
+      ramGrid.innerHTML = '';
+      const ROWS = 32;
+      for (let row = 0; row < ROWS; row++) {
+        const rowBaseAddr = memViewOffset + (row * 16);
+
+        const addrEl = document.createElement('div');
+        addrEl.innerText = hex(rowBaseAddr, 6);
+        addrEl.className = 'ram-addr';
+        ramGrid.appendChild(addrEl);
+
+        for (let col = 0; col < 16; col++) {
+          const addr = rowBaseAddr + col;
+          const val = cpu.memory[addr & 0xFFFFFF];
+          const cell = document.createElement('div');
+          cell.innerText = hex(val, 2);
+          cell.className = val !== 0 ? 'ram-cell active' : 'ram-cell';
+          ramGrid.appendChild(cell);
+        }
+      }
+    }
+
+    function renderVGA() {
+      if (!vgaCanvas) return;
+      const ctx = vgaCanvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, 320, 200);
+      const data32 = new Uint32Array(imgData.data.buffer);
+
+      for (let i = 0; i < VRAM_SIZE; i++) {
+        const colorIndex = cpu.memory[VRAM_BASE + i];
+        data32[i] = VGA_PALETTE[colorIndex];
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    // --- Event Listeners & Turbo-Loop ---
+    memOffsetInput.addEventListener('change', (e) => {
+      let parsed = parseInt(e.target.value, 16);
+      if (!isNaN(parsed)) {
+        memViewOffset = parsed & 0xFFFFFF;
+        e.target.value = hex(memViewOffset, 6);
+        updateUI();
+      }
+    });
+
+    btnStep.addEventListener('click', () => {
+      stopRunning();
+      step();
+      updateUI();
+    });
+
+    btnReset.addEventListener('click', () => {
+      stopRunning();
+      resetCPU();
+    });
+
+    btnRun.addEventListener('click', () => {
+      if (isRunning) stopRunning();
+      else startRunning();
+    });
+
+    function startRunning() {
+      btnRun.innerHTML = `<i data-lucide="square"></i> Stop`;
+      btnRun.classList.add('running');
+      lucide.createIcons();
+      isRunning = true;
+
+      function tick() {
+        if (!isRunning) return;
+
+        for (let i = 0; i < 1000; i++) {
+          if (cpu.halted) break;
+          step();
+        }
+
+        updateUI();
+
+        if (!cpu.halted) {
+          runReq = requestAnimationFrame(tick);
+        } else {
+          stopRunning();
+        }
+      }
+      runReq = requestAnimationFrame(tick);
+    }
+
+    function stopRunning() {
+      isRunning = false;
+      if (runReq) cancelAnimationFrame(runReq);
+      runReq = null;
+      btnRun.innerHTML = `<i data-lucide="play"></i> Run`;
+      btnRun.classList.remove('running');
+      lucide.createIcons();
+    }
+
+    // --- Gemini API Integration ---
+    const apiKey = "";
+
+    async function fetchWithRetry(url, options) {
+      const delays = [1000, 2000, 4000, 8000, 16000];
+      for (let i = 0; i < delays.length; i++) {
+        try {
+          const response = await fetch(url, options);
+          if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+          return await response.json();
+        } catch (error) {
+          if (i === delays.length - 1) throw error;
+          await new Promise(res => setTimeout(res, delays[i]));
+        }
+      }
+    }
+
+    document.getElementById('btn-ai-gen').addEventListener('click', async () => {
+      const promptText = document.getElementById('ai-prompt').value.trim();
+      if (!promptText) return;
+
+      const outputDiv = document.getElementById('ai-output');
+      outputDiv.classList.add('active');
+      outputDiv.classList.remove('error');
+      outputDiv.innerHTML = '<span class="pulse">✨ Analysiere und kompiliere in JASM AST...</span>';
+
+      const systemPrompt = `Du bist ein Compiler für die JASM-Architektur. JASM ist ein umständliches, JSON-basiertes AST-Format für einen CISC-Emulator.
+Regeln:
+- Antworte AUSSCHLIESSLICH mit gültigem JSON.
+- Struktur: { "data_segment": [...], "text_segment": [...] }
+- data_segment: { "identifier": "NAME", "type": "CONSTANT"|"MEMORY_VARIABLE", "value": 123, "allocation_size": "BYTE"|"WORD"|"DWORD" }
+- text_segment: { "class": "DATA_TRANSFER"|"ARITHMETIC_LOGIC_UNIT"|"BLOCK_TRANSFER"|"SYSTEM_CONTROL"|"BRANCH_UNIT"|"SUBROUTINE_UNIT", "opcode": "MOVE"|"ADD"|"SUBTRACT"|"COMPARE"|"STORE_STRING"|"HALT_EXECUTION"|"CALL_PROCEDURE"|"RETURN_FROM_PROCEDURE"|"CLEAR_DIRECTION_FLAG"|"DECREMENT_AND_BRANCH_IF_NOT_ZERO", "operands": [...], "meta": {"comment": "..."} }
+- Register: EAX, EBX, ECX, EDX, ESI, EDI, EBP, ESP, EIP (und 16/8-bit Varianten wie AX, AL).
+- VRAM (VGA) startet bei Konstante 655360 (0x0A0000) und ist 64000 Bytes groß. Farben sind 8-Bit (3-3-2 RGB). Rot z.B. 224, Grün z.B. 28, Blau z.B. 3.
+- Für Bildschirmschleifen nutze bevorzugt BLOCK_TRANSFER mit "prefix": "REPEAT_WHILE_NOT_ZERO", opcode: "STORE_STRING" mit access_size: "BYTE" (REP STOSB, füllt Speicher an EDI mit Wert aus AL, ECX mal).
+- Baue einen HALT_EXECUTION am Ende ein.
+Erzeuge nun passendes JSON für die folgende Nutzeranforderung.`;
+
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: { responseMimeType: "application/json" }
+      };
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+      try {
+        const result = await fetchWithRetry(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          editor.value = JSON.stringify(JSON.parse(text), null, 2);
+          outputDiv.innerHTML = '✅ Erfolgreich kompiliert. Drücke "Run", um das Programm auszuführen!';
+          resetCPU();
+        }
+      } catch (e) {
+        outputDiv.classList.add('error');
+        outputDiv.innerHTML = `❌ Fehler bei der Generierung: ${e.message}`;
+      }
+    });
+
+    document.getElementById('btn-ai-explain').addEventListener('click', async () => {
+      const code = editor.value;
+      const outputDiv = document.getElementById('ai-output');
+      outputDiv.classList.add('active');
+      outputDiv.classList.remove('error');
+      outputDiv.innerHTML = '<span class="pulse">✨ Code wird analysiert...</span>';
+
+      const systemPrompt = `Du bist ein erfahrener Software-Architekt für die JASM CISC Architektur.
+Der Nutzer gibt dir einen JASM JSON-AST (Abstract Syntax Tree).
+Erkläre in 2-3 kurzen, prägnanten Sätzen auf Deutsch, was dieses Programm auf der virtuellen CPU tut (z.B. welche Speichermuster, Grafikeffekte oder Berechnungen es ausführt).
+Vermeide tiefes JSON-Erklären, fokussiere dich auf den High-Level-Effekt.`;
+
+      const payload = {
+        contents: [{ parts: [{ text: code }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] }
+      };
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+      try {
+        const result = await fetchWithRetry(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          outputDiv.innerHTML = `<strong style="color: var(--indigo-300);">Erklärung:</strong> ${text}`;
+        }
+      } catch (e) {
+        outputDiv.classList.add('error');
+        outputDiv.innerHTML = `❌ Fehler bei der Analyse: ${e.message}`;
+      }
+    });
+
+    window.onload = () => {
+      lucide.createIcons();
+      editor.value = JSON.stringify(DEFAULT_PROGRAM, null, 2);
+      resetCPU();
+    };
+  </script>
+</body>
+
+</html>
