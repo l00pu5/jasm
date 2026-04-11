@@ -98,7 +98,7 @@ Das Projekt kommt komplett ohne Build-Tools, NPM-Abhängigkeiten oder Server-Bac
 
 Repository klonen:
 
-git clone [https://github.com/dein-username/jasm-interpreter.git](https://github.com/dein-username/jasm-interpreter.git)
+git clone https://github.com/dein-username/jasm-interpreter.git
 
 
 Ausführen:
