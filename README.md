@@ -45,6 +45,68 @@ Es sieht so aus:
 }
 ```
 
+## Beispiel-Programm
+
+```json
+{
+  "data_segment": [
+    {
+      "identifier": "VAR_A",
+      "type": "MEMORY_VARIABLE",
+      "allocation_size": "DWORD",
+      "initial_value": 10
+    },
+    {
+      "identifier": "VAR_B",
+      "type": "MEMORY_VARIABLE",
+      "allocation_size": "DWORD",
+      "initial_value": 32
+    },
+    {
+      "identifier": "RESULT",
+      "type": "MEMORY_VARIABLE",
+      "allocation_size": "DWORD",
+      "initial_value": 0
+    }
+  ],
+  "text_segment": [
+    {
+      "class": "DATA_TRANSFER",
+      "opcode": "MOVE",
+      "operands": [
+        { "role": "DESTINATION", "type": "REGISTER", "value": "EAX" },
+        { "role": "SOURCE", "type": "SYMBOL_REFERENCE", "value": "VAR_A" }
+      ],
+      "meta": { "comment": "Lade den Wert von VAR_A (10) in das EAX Register" }
+    },
+    {
+      "class": "ARITHMETIC_LOGIC_UNIT",
+      "opcode": "ADD",
+      "update_flags": true,
+      "operands": [
+        { "role": "DESTINATION_AND_SOURCE_1", "type": "REGISTER", "value": "EAX" },
+        { "role": "SOURCE_2", "type": "SYMBOL_REFERENCE", "value": "VAR_B" }
+      ],
+      "meta": { "comment": "Addiere VAR_B (32) auf EAX" }
+    },
+    {
+      "class": "DATA_TRANSFER",
+      "opcode": "MOVE",
+      "operands": [
+        { "role": "DESTINATION", "type": "SYMBOL_REFERENCE", "value": "RESULT" },
+        { "role": "SOURCE", "type": "REGISTER", "value": "EAX" }
+      ],
+      "meta": { "comment": "Speichere das Endergebnis aus EAX im RAM unter RESULT ab" }
+    },
+    {
+      "class": "SYSTEM_CONTROL",
+      "opcode": "HALT_EXECUTION",
+      "meta": { "comment": "Befehlsausführung geordnet beenden" }
+    }
+  ]
+}
+```
+
 ## 📚 Befehlsreferenz (Instruction Set)
 
 JASM kategorisiert Instruktionen strikt nach simulierten Hardware-Komponenten (`class`). Jede Komponente besitzt dedizierte Operationen (`opcode`).
