@@ -19,7 +19,7 @@ Der Instruktionssatz basiert auf strikt typisierten, tief verschachtelten JSON-A
 Ein einfaches Inkrementieren eines Registers sieht in JASM nicht so aus: `INC ECX`
 Es sieht so aus:
 
-` ` `json
+```json
 {
   "class": "ARITHMETIC_LOGIC_UNIT",
   "opcode": "ADD",
@@ -43,8 +43,7 @@ Es sieht so aus:
     ]
   }
 }
-` ` `
-*(Hinweis: Im echten Code entfernst du die Leerzeichen zwischen den Backticks oben und unten, diese dienen hier nur der sauberen Darstellung im Chat-Block).*
+```
 
 ## 📚 Befehlsreferenz (Instruction Set)
 
